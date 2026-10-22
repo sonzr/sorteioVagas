@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sorteio de Vagas de Garagem - Condomínio</title>
+  
+  <!-- Fontes do Google -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="css/style.css">
+  
+  <!-- SheetJS para exportação de Excel 100% offline -->
+  <script src="libs/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="bg-ambient"></div>
+
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🚗</div>
+      <div>
+        <h1>Sorteio de Vagas</h1>
+        <span class="badge-version">Sistema Oficial de Assembleia</span>
+      </div>
+    </div>
+
+    <!-- Navegação por Abas -->
+    <nav class="nav-tabs" role="tablist">
+      <button class="tab-btn active" data-tab="live" role="tab" id="tab-live-btn">
+        <span>📺</span> Telão / Ao Vivo
+      </button>
+      <button class="tab-btn" data-tab="table" role="tab" id="tab-table-btn">
+        <span>📋</span> Tabela Completa
+      </button>
+      <button class="tab-btn" data-tab="map" role="tab" id="tab-map-btn">
+        <span>🗺️</span> Mapa de Vagas
+      </button>
+      <button class="tab-btn" data-tab="config" role="tab" id="tab-config-btn">
+        <span>⚙️</span> Configurações & PNE
+      </button>
+    </nav>
+
+    <!-- Ações Rápidas -->
+    <div class="header-actions">
+      <button class="icon-btn" id="btn-sound-toggle" title="Ativar/Desativar Sons" aria-label="Som">
+        🔊
+      </button>
+      <button class="icon-btn" id="btn-theme-toggle" title="Alternar Modo Escuro / Claro" aria-label="Tema">
+        🌙
+      </button>
+      <button class="icon-btn" id="btn-fullscreen" title="Modo Telão Cheio (F11)" aria-label="Tela Cheia">
+        ⛶
+      </button>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main>
+    <!-- BARRA DE RITMO & CONTROLE DE TEMPO (GARANTIA <= 20 MINUTOS) -->
+    <section class="pacing-banner" aria-label="Controle de Ritmo e Tempo">
+      <div class="timer-box">
+        <div class="timer-circle" id="timer-icon">⏱️</div>
+        <div class="timer-info">
+          <h3>Tempo de Sorteio</h3>
+          <div class="timer-clock">
+            <span id="timer-display">00:00</span>
+            <span class="timer-max" id="timer-max-display">/ 15:00 (Máx 20m)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="progress-section">
+        <div class="progress-labels">
+          <span>Progresso do Sorteio: <strong id="progress-text">0 / 391</strong> vagas</span>
+          <span id="progress-percentage">0%</span>
+        </div>
+        <div class="progress-bar-container">
+          <div class="progress-bar-fill" id="progress-bar-fill"></div>
+        </div>
+      </div>
+
+      <div class="pacing-controls">
+        <div class="speed-badge" title="Tempo alvo total para garantir que não ultrapasse 20 minutos">
+          <label for="select-target-time">Meta de Tempo:</label>
+          <select id="select-target-time">
+            <option value="15" selected>15 min (Ideal)</option>
+            <option value="18">18 min (Detalhado)</option>
+            <option value="10">10 min (Ágil)</option>
+            <option value="5">5 min (Rápido)</option>
+            <option value="0">Instantâneo (1s)</option>
+          </select>
+        </div>
+
+        <div class="speed-badge" title="Multiplicador de velocidade em tempo real">
+          <label for="select-speed-multiplier">Velocidade:</label>
+          <select id="select-speed-multiplier">
+            <option value="0.75">0.75x</option>
+            <option value="1" selected>1.0x (Normal)</option>
+            <option value="1.5">1.5x</option>
+            <option value="2">2.0x (Rápido)</option>
+            <option value="3">3.0x (Turbo)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 1: TELÃO / AO VIVO -->
+    <section id="tab-live" class="tab-content active" role="tabpanel">
+      <div class="live-layout">
+        <!-- Palco do Sorteio -->
+        <div class="stage-card">
+          <div class="stage-glow"></div>
+
+          <!-- Indicador de Fase -->
+          <div class="phase-indicator" id="phase-badge">
+            <div class="phase-dot"></div>
+            <span id="phase-text">Aguardando Início do Sorteio</span>
+          </div>
+
+          <!-- Seletor de Modo de Apresentação -->
+          <div style="position: absolute; top: 20px; right: 24px; display: flex; gap: 8px;">
+            <button class="btn btn-secondary" id="btn-mode-single" style="padding: 6px 12px; font-size: 0.8rem;">
+              👤 1 a 1
+            </button>
+            <button class="btn btn-secondary" id="btn-mode-batch" style="padding: 6px 12px; font-size: 0.8rem;">
+              👥 Bateria (6 por vez)
+            </button>
+          </div>
+
+          <!-- Modo Individual (1 a 1 com Roleta) -->
+          <div class="live-draw-board" id="single-draw-board">
+            <div class="draw-slots">
+              <div class="slot-box" id="slot-ap">
+                <span class="slot-label">Apartamento</span>
+                <div class="slot-value" id="display-ap">---</div>
+                <span class="slot-subtext" id="display-ap-info">Bloco & Andar</span>
+              </div>
+
+              <div class="draw-connector">➔</div>
+
+              <div class="slot-box" id="slot-vaga">
+                <span class="slot-label">Vaga Sorteada</span>
+                <div class="slot-value" id="display-vaga">---</div>
+                <span class="slot-subtext" id="display-vaga-info">Setor / Pavimento</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Modo em Baterias (6 cards simultâneos) -->
+          <div class="batch-display" id="batch-display-board"></div>
+
+          <!-- Controles do Palco -->
+          <div class="stage-controls">
+            <button class="btn btn-primary" id="btn-start-draw">
+              ▶ Iniciar Sorteio
+            </button>
+            <button class="btn btn-warning" id="btn-pause-draw" style="display: none;">
+              ⏸ Pausar
+            </button>
+            <button class="btn btn-primary" id="btn-resume-draw" style="display: none;">
+              ▶ Continuar
+            </button>
+            <button class="btn btn-secondary" id="btn-finish-instant" style="display: none;" title="Concluir todas as vagas pendentes imediatamente">
+              ⚡ Finalizar Imediato
+            </button>
+            <button class="btn btn-danger" id="btn-reset-draw" style="display: none;">
+              🔄 Reiniciar
+            </button>
+          </div>
+        </div>
+
+        <!-- Barra Lateral de Histórico Recente -->
+        <aside class="feed-card">
+          <div class="feed-header">
+            <h3><span>📜</span> Últimos Sorteados</h3>
+            <span class="badge badge-geral" id="feed-count">0 itens</span>
+          </div>
+          <div class="feed-list" id="feed-list-container">
+            <div style="text-align: center; color: var(--text-muted); padding: 30px 10px; font-size: 0.85rem;">
+              Nenhum sorteio realizado ainda.<br>Clique em "Iniciar Sorteio" acima.
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ABA 2: TABELA COMPLETA & EXPORTAÇÃO -->
+    <section id="tab-table" class="tab-content" role="tabpanel">
+      <!-- Cabeçalho oficial apenas na impressão -->
+      <div class="print-only-header">
+        <h2>ATA OFICIAL DE SORTEIO DE VAGAS DE GARAGEM</h2>
+        <p>Condomínio Residencial | Realizado em: <span id="print-date"></span></p>
+        <p>Código Verificador / Auditoria: <strong id="print-audit-code">---</strong></p>
+      </div>
+
+      <div class="table-panel">
+        <div class="table-toolbar">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="table-search" placeholder="Buscar apartamento (ex: A 302) ou vaga (ex: 715)...">
+          </div>
+
+          <div class="filter-group">
+            <select class="filter-select" id="filter-bloco">
+              <option value="ALL">Todos os Blocos</option>
+              <option value="A">Bloco A</option>
+              <option value="B">Bloco B</option>
+              <option value="C">Bloco C</option>
+            </select>
+
+            <select class="filter-select" id="filter-setor">
+              <option value="ALL">Todos os Pavimentos</option>
+              <option value="Térreo">Térreo</option>
+              <option value="6º Subsolo">6º Subsolo</option>
+              <option value="7º Subsolo">7º Subsolo</option>
+              <option value="8º Subsolo">8º Subsolo</option>
+              <option value="9º Subsolo">9º Subsolo</option>
+              <option value="10º Subsolo">10º Subsolo</option>
+              <option value="11º Subsolo">11º Subsolo</option>
+            </select>
+
+            <select class="filter-select" id="filter-tipo">
+              <option value="ALL">Todos os Tipos</option>
+              <option value="PNE">Apenas PNE</option>
+              <option value="GERAL">Apenas Sorteio Geral</option>
+            </select>
+
+            <button class="btn btn-primary" id="btn-export-excel" style="padding: 8px 16px; font-size: 0.85rem;">
+              📊 Baixar Excel (.xlsx)
+            </button>
+            <button class="btn btn-secondary" id="btn-print-report" style="padding: 8px 16px; font-size: 0.85rem;">
+              🖨️ Imprimir Ata
+            </button>
+          </div>
+        </div>
+
+        <div class="data-table-container">
+          <table class="data-table" id="results-table">
+            <thead>
+              <tr>
+                <th style="width: 70px;"># Ordem</th>
+                <th>Apartamento</th>
+                <th>Bloco</th>
+                <th>Andar</th>
+                <th>Vaga Sorteada</th>
+                <th>Pavimento / Setor</th>
+                <th>Tipo</th>
+                <th>Observações</th>
+              </tr>
+            </thead>
+            <tbody id="results-table-body">
+              <tr>
+                <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 40px;">
+                  O sorteio ainda não foi iniciado. Vá até a aba "Telão / Ao Vivo" para começar.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Rodapé para assinaturas na impressão -->
+      <div class="print-signatures">
+        <div class="signature-line">
+          Síndico(a) Geral
+        </div>
+        <div class="signature-line">
+          Membro da Comissão / Subsíndico
+        </div>
+        <div class="signature-line">
+          Testemunha / Morador
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: MAPA VISUAL DE VAGAS -->
+    <section id="tab-map" class="tab-content" role="tabpanel">
+      <div class="table-toolbar" style="margin-bottom: 20px;">
+        <h2 style="font-size: 1.3rem;">Ocupação Visual das Vagas por Pavimento</h2>
+        <div style="display: flex; gap: 16px; align-items: center; font-size: 0.85rem;">
+          <span style="display: flex; align-items: center; gap: 6px;">
+            <span style="width: 14px; height: 14px; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 3px;"></span> Livre
+          </span>
+          <span style="display: flex; align-items: center; gap: 6px;">
+            <span style="width: 14px; height: 14px; background: rgba(16, 185, 129, 0.2); border: 1px solid var(--success-color); border-radius: 3px;"></span> Sorteada
+          </span>
+          <span style="display: flex; align-items: center; gap: 6px;">
+            <span style="width: 14px; height: 14px; background: var(--pne-bg); border: 1px solid var(--pne-color); border-radius: 3px;"></span> PNE / PCD
+          </span>
+        </div>
+      </div>
+      <div class="map-sectors" id="map-sectors-container"></div>
+    </section>
+
+    <!-- ABA 4: CONFIGURAÇÕES & PNE -->
+    <section id="tab-config" class="tab-content" role="tabpanel">
+      <div class="config-grid">
+        <!-- PNE Bloco 1 / A -->
+        <div class="config-box">
+          <h3><span>♿</span> Apartamentos PNE - Bloco A</h3>
+          <p>Moradores com direito a vaga prioritária próxima à entrada do Bloco A.</p>
+          <div class="pne-tags-container" id="tags-pne-ap1"></div>
+          <div class="input-add-row">
+            <select id="select-add-pne-ap1">
+              <option value="">Selecione um apartamento do Bloco A...</option>
+            </select>
+            <button class="btn btn-secondary" id="btn-add-pne-ap1">+ Adicionar</button>
+          </div>
+        </div>
+
+        <!-- Vagas PNE Bloco 1 / A -->
+        <div class="config-box">
+          <h3><span>🅿️</span> Vagas Reservadas PNE - Bloco A</h3>
+          <p>Vagas mais próximas do Bloco A alocadas em ordem de proximidade (ex: Térreo T24, T25...).</p>
+          <div class="pne-tags-container" id="tags-pne-vaga1"></div>
+          <div class="input-add-row">
+            <select id="select-add-pne-vaga1">
+              <option value="">Selecione uma vaga...</option>
+            </select>
+            <button class="btn btn-secondary" id="btn-add-pne-vaga1">+ Reservar</button>
+          </div>
+        </div>
+
+        <!-- PNE Blocos 2 e 3 / B e C -->
+        <div class="config-box">
+          <h3><span>♿</span> Apartamentos PNE - Blocos B e C</h3>
+          <p>Moradores com direito a vaga prioritária para os Blocos B e C.</p>
+          <div class="pne-tags-container" id="tags-pne-ap23"></div>
+          <div class="input-add-row">
+            <select id="select-add-pne-ap23">
+              <option value="">Selecione um apartamento do Bloco B ou C...</option>
+            </select>
+            <button class="btn btn-secondary" id="btn-add-pne-ap23">+ Adicionar</button>
+          </div>
+        </div>
+
+        <!-- Vagas PNE Blocos 2 e 3 / B e C -->
+        <div class="config-box">
+          <h3><span>🅿️</span> Vagas Reservadas PNE - Blocos B e C</h3>
+          <p>Vagas prioritárias reservadas para atender moradores dos Blocos B e C.</p>
+          <div class="pne-tags-container" id="tags-pne-vaga23"></div>
+          <div class="input-add-row">
+            <select id="select-add-pne-vaga23">
+              <option value="">Selecione uma vaga...</option>
+            </select>
+            <button class="btn btn-secondary" id="btn-add-pne-vaga23">+ Reservar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Auditoria & Dados -->
+      <div class="config-box" style="margin-top: 24px;">
+        <h3><span>🛡️</span> Transparência e Auditoria da Assembleia</h3>
+        <p>A semente (Seed) permite reproduzir exatamente a mesma sequência de sorteio caso necessário para verificação dos condôminos.</p>
+        
+        <div style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap;">
+          <div style="flex: 1; min-width: 260px;">
+            <label style="font-size: 0.8rem; color: var(--text-muted); display: block; margin-bottom: 4px;">Semente do Sorteio (Vazio para gerar aleatório na hora):</label>
+            <input type="text" id="input-seed" placeholder="Ex: SORT-2026-A1" style="width: 100%; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); padding: 8px 12px; font-family: inherit;">
+          </div>
+          <button class="btn btn-secondary" id="btn-clear-storage" style="margin-top: 20px;">
+            🗑️ Restaurar Dados Originais
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
